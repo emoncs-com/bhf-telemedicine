@@ -29,7 +29,7 @@ function Verification() {
   const list = q.data?.doctors || []
   return (
     <div className="space-y-4">
-      <div className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <div className="flex gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm text-slate-600">
         <Icon.shield className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
         <p>
           Before approving, search the BMDC number on the{' '}

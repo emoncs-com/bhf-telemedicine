@@ -110,7 +110,7 @@ export function Register() {
           ['patient', 'I am a patient'],
           ['doctor', 'I am a doctor'],
         ].map(([r, l]) => (
-          <button key={r} type="button" onClick={() => setRole(r)} className={`rounded-md py-2 ${role === r ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
+          <button key={r} type="button" onClick={() => setRole(r)} className={`rounded-md py-2 ${role === r ? 'bg-surface shadow-sm' : 'text-slate-600'}`}>
             {l}
           </button>
         ))}

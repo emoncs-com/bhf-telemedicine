@@ -27,7 +27,7 @@ export function DashShell({ title, subtitle, tabs, tab, setTab, children, action
           ))}
         </div>
       )}
-      <div className="mt-6">{children}</div>
+      <div className="mt-6 animate-page" key={tab}>{children}</div>
     </div>
   )
 }

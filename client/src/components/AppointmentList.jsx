@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { fmtDate, fmtTime, taka } from '../lib/format'
+import { delay } from '../lib/reveal'
 import { Avatar, Empty, ErrorNote, Icon, StatusBadge } from './ui'
 
 const inCallWindow = (a) => {
@@ -32,12 +33,12 @@ export default function AppointmentList({ items, role, onChange, emptyTitle = 'N
   return (
     <div className="space-y-3">
       <ErrorNote error={err} />
-      {items.map((a) => {
+      {items.map((a, i) => {
         const other = role === 'patient' ? a.doctor : a.patient
         const canJoin = (role === 'patient' || role === 'doctor') && inCallWindow(a)
         const future = new Date(a.startAt).getTime() > Date.now()
         return (
-          <div key={a.id} className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+          <div key={a.id} className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center" data-reveal style={delay(i, 50)}>
             <Avatar name={other?.name} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">

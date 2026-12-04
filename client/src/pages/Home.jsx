@@ -4,6 +4,7 @@ import { api } from '../api'
 import { SPECIALTIES } from '../api/demoData'
 import DoctorCard from '../components/DoctorCard'
 import { Icon, useAsync } from '../components/ui'
+import { delay } from '../lib/reveal'
 
 const steps = [
   { icon: Icon.search, title: 'Find the right doctor', text: 'Search by specialty, hospital or district. Every doctor’s BMDC registration is checked before they appear.' },
@@ -29,7 +30,7 @@ export default function Home() {
       <section className="relative overflow-hidden bg-gradient-to-b from-brand-50 to-slate-50">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
           <div>
-            <span className="badge bg-white text-brand-800 ring-1 ring-brand-200">
+            <span className="badge bg-surface text-brand-800 ring-1 ring-brand-200">
               <Icon.shield className="h-3.5 w-3.5" /> BMDC-verified doctors
             </span>
             <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight md:text-5xl">
@@ -53,14 +54,15 @@ export default function Home() {
             </form>
             <div className="mt-4 flex flex-wrap gap-2">
               {SPECIALTIES.slice(0, 6).map((s) => (
-                <Link key={s} to={`/doctors?specialty=${encodeURIComponent(s)}`} className="badge bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300">
+                <Link key={s} to={`/doctors?specialty=${encodeURIComponent(s)}`} className="badge bg-surface px-3 py-1 text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300">
                   {s}
                 </Link>
               ))}
             </div>
           </div>
           <div className="relative hidden md:block">
-            <div className="card p-6">
+            <div className="pointer-events-none absolute -inset-6 -z-0 rounded-[2rem] bg-brand-200/30 blur-3xl" aria-hidden="true" />
+            <div className="card relative animate-float p-6 shadow-lg">
               <div className="flex items-center gap-3">
                 <div className="grid h-10 w-10 place-items-center rounded-full bg-brand-100 text-brand-800">
                   <Icon.video />
@@ -95,10 +97,10 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
+        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>How it works</h2>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
-            <div key={s.title} className="card p-5">
+            <div key={s.title} className="card p-5 transition-transform duration-300 hover:-translate-y-1" data-reveal style={delay(i, 90)}>
               <div className="flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-brand-700">
                   <s.icon />
@@ -112,7 +114,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="bg-white py-16">
+      <section className="bg-surface py-16">
         <div className="mx-auto max-w-6xl px-4">
           <div className="flex items-end justify-between gap-4">
             <h2 className="text-2xl font-semibold tracking-tight">Available doctors</h2>
@@ -121,18 +123,18 @@ export default function Home() {
             </Link>
           </div>
           <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {featured.map((d) => (
-              <DoctorCard key={d.id} d={d} />
+            {featured.map((d, i) => (
+              <DoctorCard key={d.id} d={d} index={i} />
             ))}
           </div>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-2xl font-semibold tracking-tight">Built on trust</h2>
+        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>Built on trust</h2>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {trust.map((t) => (
-            <div key={t.title} className="card p-6">
+          {trust.map((t, i) => (
+            <div key={t.title} className="card p-6 transition-transform duration-300 hover:-translate-y-1" data-reveal style={delay(i, 90)}>
               <t.icon className="h-6 w-6 text-brand-700" />
               <h3 className="mt-3 font-semibold">{t.title}</h3>
               <p className="mt-1 text-sm text-slate-600">{t.text}</p>
@@ -142,12 +144,12 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-20">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-brand-800 p-8 text-white md:flex-row md:items-center md:p-10">
+        <div data-reveal className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-[#115e59] p-8 text-white md:flex-row md:items-center md:p-10">
           <div>
             <h2 className="text-2xl font-semibold">Run a hospital or clinic?</h2>
-            <p className="mt-2 max-w-xl text-brand-100">List your doctors, reach patients outside your city, and manage online appointments from one panel.</p>
+            <p className="mt-2 max-w-xl text-[#ccfbf1]">List your doctors, reach patients outside your city, and manage online appointments from one panel.</p>
           </div>
-          <Link to="/hospitals" className="btn bg-white text-brand-800 hover:bg-brand-50">
+          <Link to="/hospitals" className="btn bg-white text-[#115e59] hover:bg-[#f0fdfa]">
             Partner with BHF
           </Link>
         </div>

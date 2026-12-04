@@ -142,7 +142,7 @@ export default function Consult() {
                   title="Video consultation"
                   src={`${room}#config.prejoinPageEnabled=true`}
                   allow="camera; microphone; display-capture; fullscreen; autoplay"
-                  className="aspect-video w-full bg-slate-900"
+                  className="aspect-video w-full bg-[#0f172a]"
                   referrerPolicy="no-referrer"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 p-3 text-xs text-slate-500">
@@ -151,13 +151,13 @@ export default function Consult() {
                 </div>
               </>
             ) : (
-              <div className="grid aspect-video place-items-center bg-slate-900 p-6 text-center text-white">
+              <div className="grid aspect-video place-items-center bg-[#0f172a] p-6 text-center text-white">
                 <div>
                   <Icon.video className="mx-auto h-10 w-10 text-brand-200" />
                   <p className="mt-3 font-medium">{a.status === 'confirmed' ? 'Ready when you are' : 'This call is closed'}</p>
-                  {a.status === 'confirmed' && <p className="mt-1 text-sm text-slate-300">Your browser will ask for camera and microphone access.</p>}
+                  {a.status === 'confirmed' && <p className="mt-1 text-sm text-[#cbd5e1]">Your browser will ask for camera and microphone access.</p>}
                   {a.status === 'confirmed' && (
-                    <button className="btn mt-5 bg-white text-slate-900 hover:bg-slate-100" onClick={join}>
+                    <button className="btn mt-5 bg-white text-[#0f172a] hover:bg-[#f1f5f9]" onClick={join}>
                       Join video call
                     </button>
                   )}

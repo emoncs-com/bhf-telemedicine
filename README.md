@@ -8,7 +8,9 @@ BHF connects patients with **BMDC-verified doctors and partner hospitals** for v
 
 > The live site is a portfolio demo. It runs entirely in the browser with fictional doctors and hospitals, and takes no real payments. The production API with all security controls is in [`server/`](server).
 
-![Home page](docs/home.png)
+| Light | Dark |
+| --- | --- |
+| ![Home page, light theme](docs/home.png) | ![Home page, dark theme](docs/home-dark.png) |
 
 ## Try it
 
@@ -33,6 +35,7 @@ Pharmacies can check a prescription at **Verify prescription** (demo code `BHF7K
 - **Digital prescriptions** with a public verification code that shows only patient initials
 - **Hospital partnerships:** hospital-level commission and a scoped hospital panel
 - **Audit log** of bookings, payments, approvals and record views
+- **Light and dark themes** (follows the system setting, remembers your choice) and subtle motion that switches off for people who prefer reduced motion
 
 | Patient dashboard | Admin: doctor verification | Prescription |
 | --- | --- | --- |

@@ -1,16 +1,86 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+  --color-surface: #ffffff;
   --color-brand-50: #f0fdfa;
   --color-brand-100: #ccfbf1;
   --color-brand-200: #99f6e4;
+  --color-brand-300: #5eead4;
   --color-brand-500: #14b8a6;
   --color-brand-600: #0d9488;
   --color-brand-700: #0f766e;
   --color-brand-800: #115e59;
   --color-brand-900: #134e4a;
   --color-ink: #0f172a;
+
+  --animate-page: page-in 0.35s ease-out both;
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+}
+
+/* Dark theme: the same utility classes, with the palette swapped underneath them.
+   Fixed brand colours (buttons, logo, banners) use literal values so they stay readable. */
+.dark {
+  color-scheme: dark;
+  --color-surface: #111a2e;
+  --color-ink: #e2e8f0;
+  --color-slate-50: #0b1120;
+  --color-slate-100: #1c2638;
+  --color-slate-200: #263247;
+  --color-slate-300: #374560;
+  --color-slate-400: #64748b;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #a7b4c8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-brand-50: #0b2b2a;
+  --color-brand-100: #0f3b38;
+  --color-brand-200: #155e58;
+  --color-brand-300: #1f7a72;
+  --color-brand-600: #2dd4bf;
+  --color-brand-700: #5eead4;
+  --color-brand-800: #5eead4;
+  --color-brand-900: #99f6e4;
+  --color-amber-50: #2d2109;
+  --color-amber-100: #3d2d0c;
+  --color-amber-200: #6b4a12;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-red-50: #2f1215;
+  --color-red-200: #6b1f24;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-sky-50: #0b2536;
+  --color-sky-100: #0e3047;
+  --color-sky-800: #7dd3fc;
+  --color-rose-100: #3e1826;
+  --color-rose-800: #fda4af;
+  --color-violet-100: #2a1d52;
+  --color-violet-800: #c4b5fd;
 }
 
 html {
@@ -18,32 +88,62 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-ink antialiased;
+  @apply bg-slate-50 text-ink antialiased transition-colors duration-300;
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand-700 text-white hover:bg-brand-800;
+  @apply btn bg-[#0f766e] text-white shadow-sm hover:-translate-y-px hover:bg-[#115e59] hover:shadow-md;
 }
 @utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50;
+  @apply btn border border-slate-300 bg-surface text-slate-800 hover:bg-slate-50;
 }
 @utility btn-danger {
-  @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  @apply btn border border-red-200 bg-surface text-red-700 hover:bg-red-50;
 }
 @utility card {
-  @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+  @apply rounded-2xl border border-slate-200 bg-surface shadow-sm transition-colors duration-300;
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+  @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
 }
 @utility badge {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
+
+/* Scroll reveal: elements start slightly lower and fade in once they enter the screen. */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* People who ask their system for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media print {

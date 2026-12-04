@@ -100,7 +100,7 @@ export default function Checkout() {
           <fieldset className="mt-4 space-y-2">
             <legend className="label">Pay with</legend>
             {GATEWAYS.map((g) => (
-              <label key={g.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 ${gateway === g.id ? 'border-brand-700 bg-brand-50' : 'border-slate-200 bg-white'}`}>
+              <label key={g.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 ${gateway === g.id ? 'border-brand-700 bg-brand-50' : 'border-slate-200 bg-surface'}`}>
                 <input type="radio" name="gw" value={g.id} checked={gateway === g.id} onChange={() => setGateway(g.id)} className="accent-brand-700" />
                 <span>
                   <span className="block font-medium">{g.name}</span>

@@ -28,6 +28,8 @@ export const Icon = {
   alert: make(<><path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" /></>),
   menu: make(<path d="M4 7h16M4 12h16M4 17h16" />),
   x: make(<path d="M6 6l12 12M18 6L6 18" />),
+  sun: make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>),
+  moon: make(<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" />),
   pin: make(<><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>),
 }
 
@@ -55,7 +57,7 @@ export const ErrorNote = ({ error }) =>
   ) : null
 
 export const Empty = ({ title, children }) => (
-  <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+  <div className="rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-10 text-center">
     <p className="font-medium text-slate-800">{title}</p>
     {children && <div className="mt-1 text-sm text-slate-500">{children}</div>}
   </div>
@@ -80,7 +82,7 @@ export function useAsync(fn, deps = []) {
 
 export function Stat({ label, value, icon: I }) {
   return (
-    <div className="card p-5">
+    <div className="card p-5 transition-transform duration-300 hover:-translate-y-0.5" data-reveal>
       <div className="flex items-center justify-between">
         <p className="text-sm text-slate-500">{label}</p>
         {I && <I className="h-5 w-5 text-brand-700" />}

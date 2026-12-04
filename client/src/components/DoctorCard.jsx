@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { taka } from '../lib/format'
+import { delay } from '../lib/reveal'
 import { Avatar, Icon } from './ui'
 
-export default function DoctorCard({ d }) {
+export default function DoctorCard({ d, index = 0 }) {
   return (
-    <div className="card flex flex-col p-5 transition hover:shadow-md">
+    <div className="card flex flex-col p-5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg" data-reveal style={delay(index)}>
       <div className="flex gap-4">
         <Avatar name={d.name} size="h-14 w-14" />
         <div className="min-w-0">

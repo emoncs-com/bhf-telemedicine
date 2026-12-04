@@ -45,8 +45,8 @@ export default function Doctors() {
           <>
             <p className="mb-4 text-sm text-slate-500">{data.doctors.length} doctors</p>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {data.doctors.map((d) => (
-                <DoctorCard key={d.id} d={d} />
+              {data.doctors.map((d, i) => (
+                <DoctorCard key={d.id} d={d} index={i} />
               ))}
             </div>
           </>

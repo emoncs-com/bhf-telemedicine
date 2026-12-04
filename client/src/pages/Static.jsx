@@ -39,7 +39,7 @@ export function Hospitals() {
               'Later, your hospital system can sync schedules with BHF through our API.',
             ].map((s, i) => (
               <li key={i} className="flex gap-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-700 text-xs font-semibold text-white">{i + 1}</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0f766e] text-xs font-semibold text-white">{i + 1}</span>
                 {s}
               </li>
             ))}

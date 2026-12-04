@@ -120,7 +120,7 @@ export default function DoctorDetail() {
                   <button
                     key={s.startAt}
                     onClick={() => setSlot(s.startAt)}
-                    className={`rounded-lg border px-2 py-2 text-sm ${slot === s.startAt ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 hover:border-brand-300'}`}
+                    className={`rounded-lg border px-2 py-2 text-sm ${slot === s.startAt ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-slate-200 hover:border-brand-300'}`}
                   >
                     {fmtTime(s.startAt)}
                   </button>
