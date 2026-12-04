@@ -691,7 +691,9 @@ export const demoApi = {
       sendMail(u.email, 'Reset your BHF password', `Hello ${u.name},\n\nUse this link to choose a new password:\n${APP()}#/reset-password?token=${token}\n\nIt works once, for 30 minutes. If you did not ask for this, ignore this email.`)
       save()
     }
-    return { ok: true }
+    // The real server never reveals whether an account exists. The demo says so, because
+    // its visitors are trying it out and need to know which addresses have accounts.
+    return { ok: true, demoSent: Boolean(u) }
   },
 
   async resetPassword(token, password) {

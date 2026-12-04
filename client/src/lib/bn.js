@@ -243,6 +243,11 @@ export const bn = {
   'No emails yet': 'এখনো কোনো ইমেইল নেই',
   'Create an account or use “Forgot password” to see emails here.': 'এখানে ইমেইল দেখতে অ্যাকাউন্ট খুলুন বা “পাসওয়ার্ড ভুলে গেছেন” ব্যবহার করুন।',
   To: 'প্রাপক',
+  'There is no account with this email in the demo, so no email was sent.': 'ডেমোতে এই ইমেইলে কোনো অ্যাকাউন্ট নেই, তাই কোনো ইমেইল পাঠানো হয়নি।',
+  'The real site would not say this, so attackers cannot find out who has an account.': 'আসল সাইট এটা জানায় না, যাতে কার অ্যাকাউন্ট আছে তা কেউ খুঁজে বের করতে না পারে।',
+  'Try another email': 'অন্য ইমেইল দিয়ে চেষ্টা করুন',
+  'Demo: use an email that has an account here, for example:': 'ডেমো: এখানে অ্যাকাউন্ট আছে এমন ইমেইল দিন, যেমন:',
+  'Only emails that have an account in the demo (such as patient@demo.bhf) receive messages.': 'শুধু ডেমোতে অ্যাকাউন্ট থাকা ইমেইলেই (যেমন patient@demo.bhf) বার্তা আসে।',
   'Verify email': 'ইমেইল যাচাই করুন',
   'Reset password': 'পাসওয়ার্ড রিসেট করুন',
 

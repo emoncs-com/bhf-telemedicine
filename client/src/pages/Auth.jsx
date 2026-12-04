@@ -198,12 +198,18 @@ export function Register() {
 export function ForgotPassword() {
   const { t } = useT()
   const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [sent, setSent] = useState(null)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   return (
     <Shell title="Reset your password" footer={<Link to="/login" className="font-semibold text-brand-700">← {t('Back to sign in')}</Link>}>
-      {sent ? (
+      {sent && isDemo && sent.demoSent === false ? (
+        <div className="mt-5 space-y-3">
+          <ErrorNote error={{ message: 'There is no account with this email in the demo, so no email was sent.' }} />
+          <p className="text-sm text-slate-600">{t('The real site would not say this, so attackers cannot find out who has an account.')}</p>
+          <button className="btn-secondary w-full" onClick={() => setSent(null)}>{t('Try another email')}</button>
+        </div>
+      ) : sent ? (
         <div className="mt-5">
           <p className="text-sm text-slate-600">{t('If an account exists for {email}, we have sent a link to reset the password. It works once, for 30 minutes.', { email })}</p>
           <DemoInboxHint />
@@ -216,8 +222,7 @@ export function ForgotPassword() {
             setErr(null)
             setBusy(true)
             try {
-              await api.forgotPassword(email)
-              setSent(true)
+              setSent(await api.forgotPassword(email))
             } catch (ex) {
               setErr(ex)
             } finally {
@@ -226,6 +231,18 @@ export function ForgotPassword() {
           }}
         >
           <p className="text-sm text-slate-600">{t('Enter your email and we will send you a link to choose a new password.')}</p>
+          {isDemo && (
+            <div className="rounded-lg bg-brand-50 p-3 text-sm text-brand-900">
+              <p>{t('Demo: use an email that has an account here, for example:')}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {DEMO_ACCOUNTS.map((a) => (
+                  <button key={a.email} type="button" className="badge bg-surface px-2.5 py-1 font-mono text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300" onClick={() => setEmail(a.email)}>
+                    {a.email}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="femail">{t('Email')}</label>
             <input id="femail" type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
@@ -336,7 +353,9 @@ export function Inbox() {
         {q.loading ? (
           <Spinner />
         ) : !mail.length ? (
-          <Empty title="No emails yet">{t('Create an account or use “Forgot password” to see emails here.')}</Empty>
+          <Empty title="No emails yet">
+            {t('Create an account or use “Forgot password” to see emails here.')} {t('Only emails that have an account in the demo (such as patient@demo.bhf) receive messages.')}
+          </Empty>
         ) : (
           mail.map((m) => {
             const link = linkOf(m.text)
