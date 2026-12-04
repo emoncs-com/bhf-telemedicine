@@ -4,6 +4,8 @@ import { api } from '../api'
 import { SPECIALTIES } from '../api/demoData'
 import DoctorCard from '../components/DoctorCard'
 import { Icon, useAsync } from '../components/ui'
+import { num, taka } from '../lib/format'
+import { useT } from '../lib/i18n'
 import { delay } from '../lib/reveal'
 
 const steps = [
@@ -20,6 +22,7 @@ const trust = [
 ]
 
 export default function Home() {
+  const { t } = useT()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const { data } = useAsync(() => api.listDoctors({}), [])
@@ -31,13 +34,11 @@ export default function Home() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
           <div>
             <span className="badge bg-surface text-brand-800 ring-1 ring-brand-200">
-              <Icon.shield className="h-3.5 w-3.5" /> BMDC-verified doctors
+              <Icon.shield className="h-3.5 w-3.5" /> {t('BMDC-verified doctors')}
             </span>
-            <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight md:text-5xl">
-              See a specialist from anywhere in Bangladesh
-            </h1>
+            <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight md:text-5xl">{t('See a specialist from anywhere in Bangladesh')}</h1>
             <p className="mt-4 max-w-lg text-lg text-slate-600">
-              BHF connects patients with trusted doctors and partner hospitals. Book a slot, pay securely and consult by video, without travelling to Dhaka or waiting in a queue.
+              {t('BHF connects patients with trusted doctors and partner hospitals. Book a slot, pay securely and consult by video, without travelling to Dhaka or waiting in a queue.')}
             </p>
             <form
               className="mt-8 flex max-w-lg gap-2"
@@ -48,14 +49,14 @@ export default function Home() {
             >
               <div className="relative flex-1">
                 <Icon.search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input className="input h-12 pl-9" placeholder="Doctor name or specialty" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input className="input h-12 pl-9" placeholder={t('Doctor name or specialty')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Search')} />
               </div>
-              <button className="btn-primary h-12 px-6">Search</button>
+              <button className="btn-primary h-12 px-6">{t('Search')}</button>
             </form>
             <div className="mt-4 flex flex-wrap gap-2">
               {SPECIALTIES.slice(0, 6).map((s) => (
-                <Link key={s} to={`/doctors?specialty=${encodeURIComponent(s)}`} className="badge bg-surface px-3 py-1 text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300">
-                  {s}
+                <Link key={s} to={`/doctors?specialty=${encodeURIComponent(s)}`} className="badge bg-surface px-3 py-1 text-slate-700 ring-1 ring-slate-200 transition hover:ring-brand-300">
+                  {t(s)}
                 </Link>
               ))}
             </div>
@@ -68,28 +69,28 @@ export default function Home() {
                   <Icon.video />
                 </div>
                 <div>
-                  <p className="font-semibold">Video consultation</p>
-                  <p className="text-sm text-slate-500">Today, 7:30 PM · 15 min</p>
+                  <p className="font-semibold">{t('Video consultation')}</p>
+                  <p className="text-sm text-slate-500">{t('Today, 7:30 PM · 15 min')}</p>
                 </div>
-                <span className="badge ml-auto bg-brand-50 text-brand-800">Confirmed</span>
+                <span className="badge ml-auto bg-brand-50 text-brand-800">{t('Confirmed')}</span>
               </div>
               <div className="mt-6 grid grid-cols-3 gap-3 text-center text-sm">
                 {[
-                  ['10', 'Specialties'],
-                  ['3', 'Partner hospitals'],
-                  ['8', 'Districts'],
+                  [10, 'Specialties'],
+                  [3, 'Partner hospitals'],
+                  [8, 'Districts'],
                 ].map(([n, l]) => (
                   <div key={l} className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-2xl font-semibold text-brand-800">{n}</p>
-                    <p className="text-slate-500">{l}</p>
+                    <p className="text-2xl font-semibold text-brand-800">{num(n)}</p>
+                    <p className="text-slate-500">{t(l)}</p>
                   </div>
                 ))}
               </div>
               <div className="mt-6 rounded-xl border border-slate-200 p-4 text-sm">
                 <p className="flex items-center gap-2 font-medium">
-                  <Icon.wallet className="h-4 w-4 text-brand-700" /> ৳600 held safely
+                  <Icon.wallet className="h-4 w-4 text-brand-700" /> {t('{amount} held safely', { amount: taka(600) })}
                 </p>
-                <p className="mt-1 text-slate-500">Released to the doctor after your consultation. Full refund if you cancel before it starts.</p>
+                <p className="mt-1 text-slate-500">{t('Released to the doctor after your consultation. Full refund if you cancel before it starts.')}</p>
               </div>
             </div>
           </div>
@@ -97,7 +98,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>How it works</h2>
+        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>{t('How it works')}</h2>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
             <div key={s.title} className="card p-5 transition-transform duration-300 hover:-translate-y-1" data-reveal style={delay(i, 90)}>
@@ -105,10 +106,10 @@ export default function Home() {
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-brand-700">
                   <s.icon />
                 </span>
-                <span className="text-sm font-medium text-slate-400">Step {i + 1}</span>
+                <span className="text-sm font-medium text-slate-400">{t('Step {n}', { n: num(i + 1) })}</span>
               </div>
-              <h3 className="mt-4 font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">{s.text}</p>
+              <h3 className="mt-4 font-semibold">{t(s.title)}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t(s.text)}</p>
             </div>
           ))}
         </div>
@@ -117,9 +118,9 @@ export default function Home() {
       <section className="bg-surface py-16">
         <div className="mx-auto max-w-6xl px-4">
           <div className="flex items-end justify-between gap-4">
-            <h2 className="text-2xl font-semibold tracking-tight">Available doctors</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">{t('Available doctors')}</h2>
             <Link to="/doctors" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
-              See all →
+              {t('See all →')}
             </Link>
           </div>
           <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -131,13 +132,13 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>Built on trust</h2>
+        <h2 className="text-2xl font-semibold tracking-tight" data-reveal>{t('Built on trust')}</h2>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {trust.map((t, i) => (
-            <div key={t.title} className="card p-6 transition-transform duration-300 hover:-translate-y-1" data-reveal style={delay(i, 90)}>
-              <t.icon className="h-6 w-6 text-brand-700" />
-              <h3 className="mt-3 font-semibold">{t.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">{t.text}</p>
+          {trust.map((x, i) => (
+            <div key={x.title} className="card p-6 transition-transform duration-300 hover:-translate-y-1" data-reveal style={delay(i, 90)}>
+              <x.icon className="h-6 w-6 text-brand-700" />
+              <h3 className="mt-3 font-semibold">{t(x.title)}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t(x.text)}</p>
             </div>
           ))}
         </div>
@@ -146,11 +147,11 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-4 pb-20">
         <div data-reveal className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-[#115e59] p-8 text-white md:flex-row md:items-center md:p-10">
           <div>
-            <h2 className="text-2xl font-semibold">Run a hospital or clinic?</h2>
-            <p className="mt-2 max-w-xl text-[#ccfbf1]">List your doctors, reach patients outside your city, and manage online appointments from one panel.</p>
+            <h2 className="text-2xl font-semibold">{t('Run a hospital or clinic?')}</h2>
+            <p className="mt-2 max-w-xl text-[#ccfbf1]">{t('List your doctors, reach patients outside your city, and manage online appointments from one panel.')}</p>
           </div>
           <Link to="/hospitals" className="btn bg-white text-[#115e59] hover:bg-[#f0fdfa]">
-            Partner with BHF
+            {t('Partner with BHF')}
           </Link>
         </div>
       </section>

@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { RequireAuth } from './lib/auth'
-import { Login, Register } from './pages/Auth'
-import Checkout from './pages/Checkout'
+import { ForgotPassword, Inbox, Login, Register, ResetPassword, VerifyEmail } from './pages/Auth'
+import Checkout, { TestGateway } from './pages/Checkout'
 import Consult from './pages/Consult'
 import Dashboard from './pages/dashboard'
 import DoctorDetail from './pages/DoctorDetail'
@@ -35,6 +35,11 @@ export default function App() {
           <Route path="verify/:code" element={<Verify />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
+          <Route path="inbox" element={<Inbox />} />
+          <Route path="test-gateway/:txn" element={<RequireAuth roles={['patient']}><TestGateway /></RequireAuth>} />
           <Route path="dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="pay/:id" element={<RequireAuth roles={['patient']}><Checkout /></RequireAuth>} />
           <Route path="consult/:id" element={<RequireAuth><Consult /></RequireAuth>} />

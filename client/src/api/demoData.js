@@ -142,5 +142,29 @@ export function buildSeed(now = new Date()) {
       createdAt: lastWeek.toISOString(),
     },
   ]
-  return { version: 1, users, doctors, hospitals: HOSPITALS, appointments, payments, prescriptions, audit: [] }
+  for (const u of users) u.emailVerified = true
+  users.find((u) => u.id === 'u-pat-1').family = [{ id: 'f1', name: 'Amena Begum', relation: 'parent', birthYear: 1958, gender: 'female' }]
+  for (const u of users) u.family = u.family || []
+
+  const reviewTexts = [
+    ['Sumaiya A.', 5, 'Listened patiently and explained everything in Bangla. Very helpful.'],
+    ['Karim H.', 5, 'Saved me a trip to Dhaka. The prescription was ready right after the call.'],
+    ['Nadia R.', 4, 'Good advice, the call started a few minutes late.'],
+  ]
+  const reviews = []
+  ;['d1', 'd2', 'd3'].forEach((doc, di) => {
+    reviewTexts.forEach(([author, rating, comment], i) => {
+      reviews.push({ id: `rv-${doc}-${i}`, doctor: doc, author, rating: di === 1 && i === 2 ? 5 : rating, comment, createdAt: new Date(now.getTime() - (i + 2 + di) * 86400e3).toISOString() })
+    })
+  })
+  reviews.push({ id: 'rv-a3', appointment: 'a3', patient: 'u-pat-1', doctor: 'd1', author: 'Rahim U.', rating: 5, comment: 'Clear and kind. Blood pressure is under control now.', createdAt: lastWeek.toISOString() })
+
+  const notifications = [
+    { id: 'n1', user: 'u-pat-1', type: 'confirmed', title: 'Appointment confirmed', body: 'Your video consultation with Dr. Farhana Rahman is booked.', link: '/dashboard', createdAt: new Date(now.getTime() - 2 * 3600e3).toISOString() },
+    { id: 'n2', user: 'u-pat-1', type: 'prescription', title: 'Your prescription is ready', body: 'Open it from your dashboard to download or print it.', link: '/prescriptions/rx1', createdAt: lastWeek.toISOString(), readAt: lastWeek.toISOString() },
+    { id: 'n3', user: 'u-doc-1', type: 'booking', title: 'New appointment', body: 'A patient booked your slot for today.', link: '/dashboard', createdAt: new Date(now.getTime() - 3600e3).toISOString() },
+    { id: 'n4', user: 'u-admin-1', type: 'pending', title: '2 doctors waiting for review', body: 'Check their BMDC registration and approve or reject.', link: '/dashboard', createdAt: new Date(now.getTime() - 1800e3).toISOString() },
+  ]
+
+  return { version: 2, users, doctors, hospitals: HOSPITALS, appointments, payments, prescriptions, reviews, notifications, mail: [], files: [], audit: [] }
 }

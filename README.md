@@ -35,7 +35,18 @@ Pharmacies can check a prescription at **Verify prescription** (demo code `BHF7K
 - **Digital prescriptions** with a public verification code that shows only patient initials
 - **Hospital partnerships:** hospital-level commission and a scoped hospital panel
 - **Audit log** of bookings, payments, approvals and record views
+- **Bangla and English interface**, with Bangla numbers and dates
+- **Family profiles:** book for parents, children or a spouse from one account
+- **Report uploads:** patients share PDFs and images with the doctor of that appointment
+- **Reviews and ratings** after a completed consultation, one per appointment
+- **Notifications** in the app and by email, plus a reminder an hour before each consultation
+- **Email verification and password reset** with single-use, expiring links
+- **SSLCommerz hosted checkout** (bKash, Nagad, cards) in sandbox mode
 - **Light and dark themes** (follows the system setting, remembers your choice) and subtle motion that switches off for people who prefer reduced motion
+
+| Patient dashboard (Bangla) | Doctor: patient's reports | Admin: doctor verification |
+| --- | --- | --- |
+| ![](docs/patient-dashboard-bangla.png) | ![](docs/consultation-reports.png) | ![](docs/admin-verification.png) |
 
 | Patient dashboard | Admin: doctor verification | Prescription |
 | --- | --- | --- |
@@ -62,7 +73,19 @@ Health records and payments are high-value targets, so the API is built defensiv
 - Gateway notifications accepted only with a valid HMAC-SHA256 signature (constant-time compare) and an exact amount match
 - Idempotent processing: a replayed notification cannot confirm twice
 - Late payments for an expired hold are refunded automatically
+- SSLCommerz payments are confirmed only through the gateway's validation API (status, transaction id, amount, currency, risk level); the browser redirect and IPN body are never trusted alone
+- Refunds go through the gateway's refund API; a refund is claimed atomically so it can never be sent twice
 - All status changes use conditional updates, so two requests cannot both release or refund
+
+**Medical files**
+- File type checked by its signature bytes (PDF, PNG, JPEG), not its name; 5 MB limit
+- Encrypted at rest with AES-256-GCM
+- Readable only by the owner and the doctor of the linked appointment; every download is logged
+
+**Account recovery**
+- Verification and reset links are random, single-use and expiring, stored only as SHA-256 hashes
+- "Forgot password" answers the same way whether or not the email exists
+- A password reset signs the account out of every device
 
 **Platform**
 - Strict `zod` validation on every body and query blocks NoSQL injection
@@ -112,10 +135,11 @@ VITE_API_URL=http://localhost:4000 npm run dev       # against the real API
 
 ## Roadmap
 
-1. **Portfolio MVP** (this version)
-2. **Pilot:** a few real doctors, live bKash / SSLCommerz, SMS reminders, published terms and privacy policy
-3. **Hospital partnerships:** hospital onboarding, payouts, referrals for admission and tests
-4. **Growth:** mobile app, Bangla interface, AI symptom helper, lab tests and medicine delivery
+1. **Portfolio MVP** (version 1)
+2. **Version 2** (this version): Bangla interface, family profiles, report uploads, reviews, notifications, account recovery, SSLCommerz sandbox
+3. **Pilot:** a few real doctors, live bKash / SSLCommerz, SMS reminders, published terms and privacy policy
+4. **Hospital partnerships:** hospital onboarding, payouts, referrals for admission and tests
+5. **Growth:** mobile app, AI symptom helper, lab tests and medicine delivery
 
 Before handling real patient data, BHF needs a legal review under Bangladesh's Personal Data Protection Ordinance 2025.
 

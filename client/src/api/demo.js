@@ -33,7 +33,7 @@ function load() {
   } catch {
     db = null
   }
-  if (!db || db.version !== 1) {
+  if (!db || db.version !== 2) {
     db = buildSeed()
     save()
   }
@@ -71,7 +71,39 @@ function logAudit(action, targetType, targetId, meta) {
   load().audit = load().audit.slice(0, 300)
 }
 
-const safeUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, status: u.status, hospital: u.hospital || null })
+const safeUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, status: u.status, hospital: u.hospital || null, emailVerified: Boolean(u.emailVerified) })
+
+const APP = () => `${location.origin}${location.pathname}`
+const fmtWhen = (d) => new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+
+// In the demo, emails land in an in-browser inbox (Demo inbox page) instead of being sent.
+function sendMail(to, subject, text) {
+  const d = load()
+  d.mail.unshift({ id: id('m'), to, subject, text, at: new Date().toISOString() })
+  d.mail = d.mail.slice(0, 50)
+}
+
+function notify(userId, { type, title, body, link, email = false }) {
+  if (!userId) return
+  const d = load()
+  d.notifications.unshift({ id: id('n'), user: userId, type, title, body, link, createdAt: new Date().toISOString() })
+  d.notifications = d.notifications.slice(0, 200)
+  const u = d.users.find((x) => x.id === userId)
+  if (email && u) sendMail(u.email, `BHF: ${title}`, `Hello ${u.name},\n\n${body || title}\n\nBHF`)
+}
+
+const doctorUser = (doctorId) => load().doctors.find((p) => p.id === doctorId)?.user
+
+function makeToken(u, field, minutes) {
+  const token = code(24)
+  u[field] = { token, expiresAt: Date.now() + minutes * 60000 }
+  return token
+}
+
+function sendVerification(u) {
+  const token = makeToken(u, 'emailVerify', 24 * 60)
+  sendMail(u.email, 'Confirm your email for BHF', `Hello ${u.name},\n\nPlease confirm your email address:\n${APP()}#/verify-email?token=${token}\n\nThis link works for 24 hours.`)
+}
 
 function publicDoctor(p) {
   const d = load()
@@ -110,6 +142,7 @@ function apptView(a) {
     feeBdt: a.feeBdt,
     holdExpiresAt: a.status === 'pending_payment' ? a.holdExpiresAt : undefined,
     reason: a.reason,
+    forMember: a.forMember || null,
   }
 }
 
@@ -193,7 +226,7 @@ export const demoApi = {
     if (body.consent !== true) throw new ApiError('You must accept the terms and privacy policy', 'validation_error', 400)
     if (d.users.some((x) => x.email === email)) throw new ApiError('An account with this email already exists', 'conflict', 409)
     const uid = id('u')
-    const user = { id: uid, name: body.name.trim(), email, phone: body.phone, role: body.role, status: 'active' }
+    const user = { id: uid, name: body.name.trim(), email, phone: body.phone, role: body.role, status: 'active', emailVerified: false, family: [] }
     user.passwordHash = await sha256(`${uid}:${body.password}`)
     if (body.role === 'doctor') {
       const doc = body.doctor || {}
@@ -217,6 +250,7 @@ export const demoApi = {
       })
     }
     d.users.push(user)
+    sendVerification(user)
     sessionStorage.setItem(SESSION, uid)
     logAudit('auth.register', 'User', uid, { role: user.role })
     save()
@@ -284,9 +318,16 @@ export const demoApi = {
     return this.getMyDoctorProfile()
   },
 
-  async book({ doctorId, startAt, reason }) {
+  async book({ doctorId, startAt, reason, forMemberId }) {
     await delay()
     const u = requireUser('patient')
+    if (!u.emailVerified) throw new ApiError('Please verify your email before booking', 'email_unverified', 400)
+    let forMember
+    if (forMemberId) {
+      const m = u.family.find((x) => x.id === forMemberId)
+      if (!m) throw new ApiError('Family member not found', 'not_found', 404)
+      forMember = { name: m.name, relation: m.relation }
+    }
     expireHolds()
     const d = load()
     const p = d.doctors.find((x) => x.id === doctorId && x.verification.status === 'approved')
@@ -310,6 +351,7 @@ export const demoApi = {
       feeBdt: p.feeBdt,
       holdExpiresAt: new Date(Date.now() + HOLD_MIN * 60000).toISOString(),
       reason: reason?.slice(0, 500),
+      forMember,
       roomId: `bhf-${crypto.randomUUID()}`,
       createdAt: new Date().toISOString(),
     }
@@ -365,10 +407,14 @@ export const demoApi = {
     if (!isPatient && !isDoctor && !isAdmin) throw new ApiError('You are not allowed to do this', 'forbidden', 403)
     if (!['pending_payment', 'confirmed'].includes(a.status)) throw new ApiError('This appointment cannot be cancelled', 'bad_request', 400)
     if (isPatient && new Date(a.startAt).getTime() <= Date.now()) throw new ApiError('It is too late to cancel this appointment', 'too_late', 400)
+    const prev = a.status
     a.status = 'cancelled'
     a.cancelledBy = u.role
+    const wasConfirmed = prev === 'confirmed'
     const refunded = Boolean(refund(a.id))
     logAudit('appointment.cancel', 'Appointment', a.id, { refunded })
+    if (!isPatient) notify(a.patient, { type: 'cancelled', title: 'Appointment cancelled', body: `Your consultation on ${fmtWhen(a.startAt)} was cancelled${refunded ? ' and your payment will be refunded in full' : ''}.`, link: '/dashboard', email: true })
+    if (!isDoctor && wasConfirmed) notify(doctorUser(a.doctor), { type: 'cancelled', title: 'Appointment cancelled', body: `The consultation on ${fmtWhen(a.startAt)} was cancelled.`, link: '/dashboard' })
     save()
     return { appointment: apptView(a), refunded }
   },
@@ -383,6 +429,7 @@ export const demoApi = {
     a.status = 'completed'
     const p = release(a)
     logAudit('appointment.complete', 'Appointment', a.id, { payoutBdt: p?.payoutBdt })
+    notify(a.patient, { type: 'completed', title: 'Consultation completed', body: 'How was your consultation? You can now rate your doctor.', link: '/dashboard' })
     save()
     return { appointment: apptView(a) }
   },
@@ -404,7 +451,7 @@ export const demoApi = {
     p.gateway = gateway
     logAudit('payment.initiate', 'Payment', p.id, { amountBdt: p.amountBdt, gateway })
     save()
-    return { merchantTxnId: p.merchantTxnId, amountBdt: p.amountBdt, currency: 'BDT' }
+    return { merchantTxnId: p.merchantTxnId, amountBdt: p.amountBdt, currency: 'BDT', redirectUrl: `#/test-gateway/${p.merchantTxnId}` }
   },
 
   // Stands in for the gateway's signed server-to-server confirmation.
@@ -434,6 +481,8 @@ export const demoApi = {
     a.status = 'confirmed'
     delete a.holdExpiresAt
     logAudit('payment.held', 'Payment', p.id, { amountBdt: p.amountBdt })
+    notify(u.id, { type: 'confirmed', title: 'Appointment confirmed', body: `Your video consultation is booked for ${fmtWhen(a.startAt)}. You can join from your dashboard 10 minutes before.`, link: '/dashboard', email: true })
+    notify(doctorUser(a.doctor), { type: 'booking', title: 'New appointment', body: `A patient booked your ${fmtWhen(a.startAt)} slot.`, link: '/dashboard' })
     save()
     return { status: 'held' }
   },
@@ -463,6 +512,7 @@ export const demoApi = {
     }
     d.prescriptions.push(rx)
     logAudit('prescription.create', 'Prescription', rx.id)
+    notify(a.patient, { type: 'prescription', title: 'Your prescription is ready', body: 'Open it from your dashboard to download or print it.', link: `/prescriptions/${rx.id}`, email: true })
     save()
     return { prescription: rxView(rx) }
   },
@@ -554,6 +604,9 @@ export const demoApi = {
     p.verification = { status: decision === 'approve' ? 'approved' : 'rejected', reviewedAt: new Date().toISOString(), note }
     if (decision === 'approve' && !p.availability.length) p.availability = [0, 1, 2, 3, 4, 6].map((day) => ({ day, start: '17:00', end: '21:00' }))
     logAudit(`doctor.${decision}`, 'DoctorProfile', p.id, { note })
+    notify(p.user, decision === 'approve'
+      ? { type: 'approved', title: 'Your profile is approved', body: 'Patients can now find and book you on BHF.', link: '/dashboard', email: true }
+      : { type: 'rejected', title: 'Your profile was not approved', body: note || 'Please contact BHF support.', link: '/dashboard', email: true })
     save()
     return { ok: true }
   },
@@ -597,6 +650,7 @@ export const demoApi = {
     if (!p) throw new ApiError('Payment is not held (already released or refunded)', 'conflict', 409)
     a.status = noShow ? 'no_show' : 'cancelled'
     logAudit('payment.refund', 'Payment', p.id, { reason })
+    notify(a.patient, { type: 'refund', title: 'Payment refunded', body: `Your payment of ৳${p.amountBdt} is being refunded. Reason: ${reason}`, link: '/dashboard', email: true })
     save()
     return { ok: true }
   },
@@ -605,5 +659,226 @@ export const demoApi = {
     await delay(150)
     requireUser('admin')
     return { logs: load().audit }
+  },
+
+  // ---------- Version 2 ----------
+
+  async verifyEmail(token) {
+    await delay()
+    const d = load()
+    const u = d.users.find((x) => x.emailVerify?.token === token && x.emailVerify.expiresAt > Date.now())
+    if (!u) throw new ApiError('This link is invalid or has expired', 'token_invalid', 400)
+    u.emailVerified = true
+    delete u.emailVerify
+    save()
+    return { ok: true, user: safeUser(u) }
+  },
+
+  async resendVerification() {
+    await delay()
+    const u = requireUser()
+    if (u.emailVerified) return { ok: true, alreadyVerified: true }
+    sendVerification(u)
+    save()
+    return { ok: true }
+  },
+
+  async forgotPassword(email) {
+    await delay(400)
+    const u = load().users.find((x) => x.email === String(email).trim().toLowerCase() && x.status === 'active')
+    if (u) {
+      const token = makeToken(u, 'passwordReset', 30)
+      sendMail(u.email, 'Reset your BHF password', `Hello ${u.name},\n\nUse this link to choose a new password:\n${APP()}#/reset-password?token=${token}\n\nIt works once, for 30 minutes. If you did not ask for this, ignore this email.`)
+      save()
+    }
+    return { ok: true }
+  },
+
+  async resetPassword(token, password) {
+    await delay()
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(password || '')) throw new ApiError('Password needs 8+ characters with a letter and a number', 'validation_error', 400)
+    const d = load()
+    const u = d.users.find((x) => x.passwordReset?.token === token && x.passwordReset.expiresAt > Date.now())
+    if (!u) throw new ApiError('This link is invalid or has expired', 'token_invalid', 400)
+    u.passwordHash = await sha256(`${u.id}:${password}`)
+    u.emailVerified = true
+    delete u.passwordReset
+    if (sessionStorage.getItem(SESSION) === u.id) sessionStorage.removeItem(SESSION)
+    notify(u.id, { type: 'security', title: 'Your password was changed', body: 'If this was not you, contact BHF support right away.', email: true })
+    save()
+    return { ok: true }
+  },
+
+  async demoInbox() {
+    await delay(120)
+    return { mail: load().mail }
+  },
+
+  async listFamily() {
+    const u = requireUser('patient')
+    return { members: u.family }
+  },
+
+  async addFamily(body) {
+    await delay()
+    const u = requireUser('patient')
+    if (u.family.length >= 8) throw new ApiError('You can add up to 8 family members', 'bad_request', 400)
+    if (!body.name || body.name.trim().length < 2) throw new ApiError('Please enter a name', 'validation_error', 400)
+    const m = { id: id('f'), name: body.name.trim().slice(0, 80), relation: body.relation, birthYear: body.birthYear || undefined, gender: body.gender || undefined }
+    u.family.push(m)
+    save()
+    return { member: m }
+  },
+
+  async removeFamily(memberId) {
+    await delay()
+    const u = requireUser('patient')
+    u.family = u.family.filter((m) => m.id !== memberId)
+    save()
+    return { ok: true }
+  },
+
+  async listDoctorReviews(doctorId) {
+    await delay(120)
+    return { reviews: load().reviews.filter((r) => r.doctor === doctorId && !r.hidden).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 30) }
+  },
+
+  async myReviews() {
+    const u = requireUser('patient')
+    return { reviews: load().reviews.filter((r) => r.patient === u.id).map((r) => ({ appointment: r.appointment, rating: r.rating })) }
+  },
+
+  async createReview({ appointmentId, rating, comment }) {
+    await delay()
+    const u = requireUser('patient')
+    const d = load()
+    const a = d.appointments.find((x) => x.id === appointmentId && x.patient === u.id)
+    if (!a) throw new ApiError('Appointment not found', 'not_found', 404)
+    if (a.status !== 'completed') throw new ApiError('You can review a doctor after the consultation is completed', 'bad_request', 400)
+    if (d.reviews.some((r) => r.appointment === a.id)) throw new ApiError('You have already reviewed this consultation', 'conflict', 409)
+    if (!(rating >= 1 && rating <= 5)) throw new ApiError('Please choose 1 to 5 stars', 'validation_error', 400)
+    const parts = u.name.split(/\s+/)
+    d.reviews.push({ id: id('rv'), appointment: a.id, patient: u.id, doctor: a.doctor, author: parts.length > 1 ? `${parts[0]} ${parts.at(-1)[0]}.` : parts[0], rating, comment: comment?.trim().slice(0, 500), createdAt: new Date().toISOString() })
+    const doc = d.doctors.find((p) => p.id === a.doctor)
+    const total = doc.rating.average * doc.rating.count + rating
+    doc.rating = { average: Math.round((total / (doc.rating.count + 1)) * 10) / 10, count: doc.rating.count + 1 }
+    notify(doc.user, { type: 'review', title: `New ${rating}-star review`, body: comment?.slice(0, 140), link: '/dashboard' })
+    save()
+    return { ok: true }
+  },
+
+  async listNotifications() {
+    const u = currentUser()
+    if (!u) return { notifications: [], unread: 0 }
+    const d = load()
+    // Reminder for consultations starting within the hour, sent once.
+    const now = Date.now()
+    for (const a of d.appointments) {
+      const mine = a.patient === u.id || doctorUser(a.doctor) === u.id
+      const t = new Date(a.startAt).getTime()
+      if (mine && a.status === 'confirmed' && t > now && t - now <= 3600e3 && !a.reminderSent) {
+        a.reminderSent = true
+        notify(a.patient, { type: 'reminder', title: 'Consultation starts soon', body: `Your video consultation starts at ${fmtWhen(a.startAt)}.`, link: '/dashboard', email: true })
+        notify(doctorUser(a.doctor), { type: 'reminder', title: 'Consultation starts soon', body: `You have a consultation at ${fmtWhen(a.startAt)}.`, link: '/dashboard' })
+        save()
+      }
+    }
+    const list = d.notifications.filter((n) => n.user === u.id).slice(0, 50)
+    return { notifications: list.map((n) => ({ ...n, read: Boolean(n.readAt) })), unread: list.filter((n) => !n.readAt).length }
+  },
+
+  async markNotificationRead(nid) {
+    const u = requireUser()
+    const n = load().notifications.find((x) => x.id === nid && x.user === u.id)
+    if (n && !n.readAt) n.readAt = new Date().toISOString()
+    save()
+    return { ok: true }
+  },
+
+  async markAllNotificationsRead() {
+    const u = requireUser()
+    for (const n of load().notifications) if (n.user === u.id && !n.readAt) n.readAt = new Date().toISOString()
+    save()
+    return { ok: true }
+  },
+
+  // Files: the demo keeps small files (up to 1 MB) in browser storage. The real API encrypts them on the server.
+  async uploadFile(file, appointmentId) {
+    await delay(400)
+    const u = requireUser('patient')
+    const d = load()
+    if (file.size > 1024 * 1024) throw new ApiError('In the demo, files must be 1 MB or smaller (the real server allows 5 MB)', 'file_too_large', 400)
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+    const isPdf = String.fromCharCode(...head.slice(0, 5)) === '%PDF-'
+    const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47
+    const isJpg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff
+    const mime = isPdf ? 'application/pdf' : isPng ? 'image/png' : isJpg ? 'image/jpeg' : null
+    if (!mime) throw new ApiError('Only PDF, PNG or JPEG files are allowed', 'bad_type', 400)
+    if (appointmentId && !d.appointments.some((a) => a.id === appointmentId && a.patient === u.id)) throw new ApiError('Appointment not found', 'not_found', 404)
+    if (d.files.filter((f) => f.owner === u.id).length >= 10) throw new ApiError('File limit reached. Delete old files first.', 'bad_request', 400)
+    const dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader()
+      fr.onload = () => res(fr.result)
+      fr.onerror = rej
+      fr.readAsDataURL(file)
+    })
+    const f = { id: id('file'), owner: u.id, appointment: appointmentId || null, name: file.name.replace(/[/\\]/g, '_').slice(0, 120), mime, size: file.size, dataUrl, createdAt: new Date().toISOString() }
+    d.files.unshift(f)
+    try {
+      localStorage.setItem(KEY, JSON.stringify(d))
+    } catch {
+      d.files.shift()
+      throw new ApiError('Browser storage is full. Delete a file or reset the demo.', 'storage_full', 400)
+    }
+    const { dataUrl: _, ...meta } = f
+    return { file: meta }
+  },
+
+  async listFiles(appointmentId) {
+    await delay(120)
+    const u = requireUser()
+    const d = load()
+    let list
+    if (appointmentId) {
+      const { isPatient, isDoctor } = apptFor(u, appointmentId)
+      if (!isPatient && !isDoctor) throw new ApiError('Appointment not found', 'not_found', 404)
+      list = d.files.filter((f) => f.appointment === appointmentId)
+    } else list = d.files.filter((f) => f.owner === u.id)
+    return { files: list.map(({ dataUrl: _, ...meta }) => meta) }
+  },
+
+  async downloadFile(fileId) {
+    const u = requireUser()
+    const d = load()
+    const f = d.files.find((x) => x.id === fileId)
+    let ok = f && f.owner === u.id
+    if (f && !ok && u.role === 'doctor' && f.appointment) {
+      const a = d.appointments.find((x) => x.id === f.appointment)
+      ok = a && myDoctor(u)?.id === a.doctor
+    }
+    if (!ok) throw new ApiError('File not found', 'not_found', 404)
+    logAudit('file.view', 'MedicalFile', f.id)
+    save()
+    const blob = await (await fetch(f.dataUrl)).blob()
+    return { blob, name: f.name }
+  },
+
+  async deleteFile(fileId) {
+    await delay()
+    const u = requireUser('patient')
+    const d = load()
+    const before = d.files.length
+    d.files = d.files.filter((f) => !(f.id === fileId && f.owner === u.id))
+    if (d.files.length === before) throw new ApiError('File not found', 'not_found', 404)
+    save()
+    return { ok: true }
+  },
+
+  async testGatewayInfo(merchantTxnId) {
+    const u = requireUser('patient')
+    const d = load()
+    const p = d.payments.find((x) => x.merchantTxnId === merchantTxnId && x.patient === u.id)
+    if (!p) throw new ApiError('Unknown transaction', 'not_found', 404)
+    return { amountBdt: p.amountBdt, gateway: p.gateway, status: p.status, appointmentId: p.appointment, merchantTxnId }
   },
 }

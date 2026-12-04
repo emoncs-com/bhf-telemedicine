@@ -89,4 +89,43 @@ export const httpApi = {
   adminPayments: () => call('/admin/payments'),
   adminRefund: (id, reason, noShow) => call(`/admin/appointments/${id}/refund`, { method: 'POST', body: { reason, noShow: Boolean(noShow) } }),
   adminAudit: () => call('/admin/audit'),
+  verifyEmail: (token) => call('/auth/verify-email', { method: 'POST', body: { token } }),
+  resendVerification: () => call('/auth/resend-verification', { method: 'POST' }),
+  forgotPassword: (email) => call('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (token, password) => call('/auth/reset-password', { method: 'POST', body: { token, password } }),
+  listFamily: () => call('/family'),
+  addFamily: (body) => call('/family', { method: 'POST', body }),
+  removeFamily: (id) => call(`/family/${id}`, { method: 'DELETE' }),
+  listDoctorReviews: (id) => call(`/reviews/doctor/${id}`),
+  myReviews: () => call('/reviews/mine'),
+  createReview: (body) => call('/reviews', { method: 'POST', body }),
+  listNotifications: () => call('/notifications'),
+  markNotificationRead: (id) => call(`/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () => call('/notifications/read-all', { method: 'POST' }),
+  listFiles: (appointmentId) => call(`/files${qs({ appointmentId })}`),
+  deleteFile: (id) => call(`/files/${id}`, { method: 'DELETE' }),
+  async uploadFile(file, appointmentId) {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (appointmentId) fd.append('appointmentId', appointmentId)
+    const send = () =>
+      fetch(`${BASE}/api/files`, { method: 'POST', credentials: 'include', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, body: fd })
+    let res = await send()
+    if (res.status === 401 && (await refresh())) res = await send()
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(data.error?.message || 'Upload failed', data.error?.code, res.status)
+    return data
+  },
+  async downloadFile(id) {
+    const send = () => fetch(`${BASE}/api/files/${id}/download`, { credentials: 'include', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
+    let res = await send()
+    if (res.status === 401 && (await refresh())) res = await send()
+    if (!res.ok) throw new ApiError('File not found', 'not_found', res.status)
+    const name = decodeURIComponent((res.headers.get('content-disposition') || '').split("''")[1] || 'file')
+    return { blob: await res.blob(), name }
+  },
+  demoInbox: async () => ({ mail: [] }),
+  testGatewayInfo: async () => {
+    throw new ApiError('Not available', 'not_found', 404)
+  },
 }
