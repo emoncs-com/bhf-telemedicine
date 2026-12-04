@@ -14,6 +14,7 @@ const { badRequest, notFound, conflict } = require('../utils/errors');
 const { audit } = require('../utils/audit');
 const { refundForAppointment } = require('../services/payments');
 const { publicDoctor } = require('./doctors');
+const { notify } = require('../services/notify');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
@@ -67,6 +68,9 @@ router.post('/doctors/:id/review', validate(reviewSchema), async (req, res) => {
   };
   await p.save();
   await audit(req, `doctor.${decision}`, 'DoctorProfile', p._id, { note });
+  await notify(p.user, decision === 'approve'
+    ? { type: 'approved', title: 'Your profile is approved', body: 'Patients can now find and book you on BHF.', link: '/dashboard', email: true }
+    : { type: 'rejected', title: 'Your profile was not approved', body: note || 'Please contact BHF support.', link: '/dashboard', email: true });
   res.json({ ok: true, status: p.verification.status });
 });
 
@@ -114,6 +118,7 @@ router.post('/appointments/:id/refund', validate(z.object({ reason: z.string().t
   await appt.save();
   if (req.valid.body.noShow) await DoctorProfile.updateOne({ _id: appt.doctor }, { $inc: { noShowCount: 1 } });
   await audit(req, 'payment.refund', 'Payment', payment._id, { reason: req.valid.body.reason });
+  await notify(appt.patient, { type: 'refund', title: 'Payment refunded', body: `Your payment of ৳${payment.amountBdt} is being refunded. Reason: ${req.valid.body.reason}`, link: '/dashboard', email: true });
   res.json({ ok: true });
 });
 

@@ -12,9 +12,12 @@ const paymentSchema = new mongoose.Schema(
     // Our own id sent to the gateway; the gateway's id is stored when it confirms.
     merchantTxnId: { type: String, required: true, unique: true },
     gatewayTxnId: { type: String, sparse: true, unique: true },
+    // SSLCommerz identifiers needed later for refunds.
+    bankTxnId: String,
+    refundRefId: String,
     status: {
       type: String,
-      enum: ['initiated', 'held', 'released', 'refunded', 'failed'],
+      enum: ['initiated', 'held', 'released', 'refund_pending', 'refunded', 'failed'],
       default: 'initiated',
       index: true,
     },

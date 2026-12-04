@@ -19,9 +19,10 @@ function createApp() {
   app.use(helmet());
   app.use(
     cors({
+      // Only allowlisted sites get CORS headers, so other sites' scripts cannot read our responses.
+      // (Requests themselves still arrive: the payment gateway posts the patient back here.)
       origin(origin, cb) {
-        if (!origin || config.corsOrigins.includes(origin)) return cb(null, true);
-        return cb(new HttpError(403, 'Origin not allowed', 'cors'));
+        cb(null, !origin || config.corsOrigins.includes(origin));
       },
       credentials: true,
     })
@@ -53,6 +54,10 @@ function createApp() {
   app.use('/api/prescriptions', require('./routes/prescriptions'));
   app.use('/api/hospital', require('./routes/hospital'));
   app.use('/api/admin', require('./routes/admin'));
+  app.use('/api/family', require('./routes/family'));
+  app.use('/api/files', require('./routes/files'));
+  app.use('/api/reviews', require('./routes/reviews'));
+  app.use('/api/notifications', require('./routes/notifications'));
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found', 'not_found')));
 

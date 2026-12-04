@@ -11,6 +11,8 @@ const { requireAuth } = require('../middleware/auth');
 const { sha256, randomToken } = require('../utils/security');
 const { badRequest, unauthorized, conflict } = require('../utils/errors');
 const { audit } = require('../utils/audit');
+const { sendMail } = require('../services/mailer');
+const { notify } = require('../services/notify');
 
 const router = express.Router();
 const COOKIE = 'bhf_rt';
@@ -55,6 +57,25 @@ const registerSchema = z
   .strict();
 
 const loginSchema = z.object({ email: z.email(), password: z.string().min(1).max(128) }).strict();
+
+const VERIFY_HOURS = 24;
+const RESET_MINUTES = 30;
+
+// Creates a single-use link token. Only its SHA-256 hash is saved.
+function makeToken(minutes) {
+  const token = randomToken(32);
+  return { token, record: { tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60000) } };
+}
+
+async function sendVerification(user) {
+  const { token, record } = makeToken(VERIFY_HOURS * 60);
+  await User.updateOne({ _id: user._id }, { $set: { emailVerify: record } });
+  await sendMail({
+    to: user.email,
+    subject: 'Confirm your email for BHF',
+    text: `Hello ${user.name},\n\nPlease confirm your email address:\n${config.appUrl}/#/verify-email?token=${token}\n\nThis link works for ${VERIFY_HOURS} hours. If you did not create a BHF account, ignore this email.`,
+  });
+}
 
 function signAccess(user) {
   return jwt.sign({ sub: user._id.toString(), role: user.role }, config.jwtSecret, {
@@ -111,6 +132,7 @@ router.post('/register', authLimiter, validate(registerSchema), async (req, res)
   }
   req.user = { id: user._id.toString(), role: user.role };
   await audit(req, 'auth.register', 'User', user._id, { role: user.role });
+  await sendVerification(user);
 
   const accessToken = await startSession(res, user, req.get('user-agent'));
   res.status(201).json({ user: user.toSafeJSON(), accessToken });
@@ -171,6 +193,58 @@ router.post('/logout', async (req, res) => {
     await User.updateOne({ 'sessions.tokenHash': sha256(token) }, { $pull: { sessions: { tokenHash: sha256(token) } } });
   }
   res.clearCookie(COOKIE, { ...cookieOptions(), maxAge: undefined });
+  res.json({ ok: true });
+});
+
+const tokenBody = z.object({ token: z.string().min(20).max(100) }).strict();
+
+router.post('/verify-email', authLimiter, validate(tokenBody), async (req, res) => {
+  const hash = sha256(req.valid.body.token);
+  const user = await User.findOneAndUpdate(
+    { 'emailVerify.tokenHash': hash, 'emailVerify.expiresAt': { $gt: new Date() } },
+    { $set: { emailVerifiedAt: new Date() }, $unset: { emailVerify: 1 } },
+    { new: true }
+  );
+  if (!user) throw badRequest('This link is invalid or has expired', 'token_invalid');
+  res.json({ ok: true, user: user.toSafeJSON() });
+});
+
+router.post('/resend-verification', authLimiter, requireAuth, async (req, res) => {
+  if (req.user.doc.emailVerifiedAt) return res.json({ ok: true, alreadyVerified: true });
+  await sendVerification(req.user.doc);
+  return res.json({ ok: true });
+});
+
+// Always answers the same way, so the form cannot be used to find out who has an account.
+router.post('/forgot-password', authLimiter, validate(z.object({ email: z.email() }).strict()), async (req, res) => {
+  const user = await User.findOne({ email: req.valid.body.email, status: 'active' });
+  if (user) {
+    const { token, record } = makeToken(RESET_MINUTES);
+    await User.updateOne({ _id: user._id }, { $set: { passwordReset: record } });
+    await sendMail({
+      to: user.email,
+      subject: 'Reset your BHF password',
+      text: `Hello ${user.name},\n\nUse this link to choose a new password:\n${config.appUrl}/#/reset-password?token=${token}\n\nIt works once, for ${RESET_MINUTES} minutes. If you did not ask for this, ignore this email; your password stays the same.`,
+    });
+  }
+  res.json({ ok: true });
+});
+
+router.post('/reset-password', authLimiter, validate(z.object({ token: z.string().min(20).max(100), password }).strict()), async (req, res) => {
+  const hash = sha256(req.valid.body.token);
+  // One atomic update: the token is consumed, all sessions end, and any lock is lifted.
+  const user = await User.findOneAndUpdate(
+    { 'passwordReset.tokenHash': hash, 'passwordReset.expiresAt': { $gt: new Date() } },
+    {
+      $set: { passwordHash: await bcrypt.hash(req.valid.body.password, 12), sessions: [], failedLogins: 0, emailVerifiedAt: new Date() },
+      $unset: { passwordReset: 1, lockedUntil: 1 },
+    },
+    { new: true }
+  );
+  if (!user) throw badRequest('This link is invalid or has expired', 'token_invalid');
+  req.user = { id: user._id.toString(), role: user.role };
+  await audit(req, 'auth.password_reset', 'User', user._id);
+  await notify(user._id, { type: 'security', title: 'Your password was changed', body: 'If this was not you, contact BHF support right away.', email: true });
   res.json({ ok: true });
 });
 

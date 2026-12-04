@@ -10,6 +10,7 @@ const { badRequest, notFound, conflict } = require('../utils/errors');
 const { randomCode } = require('../utils/security');
 const { audit } = require('../utils/audit');
 const { loadForUser, myDoctorProfileId } = require('./appointments');
+const { notify } = require('../services/notify');
 
 const router = express.Router();
 
@@ -74,6 +75,7 @@ router.post('/', requireAuth, requireRole('doctor'), validate(createSchema), asy
     verifyCode: randomCode(10),
   });
   await audit(req, 'prescription.create', 'Prescription', p._id);
+  await notify(appt.patient, { type: 'prescription', title: 'Your prescription is ready', body: 'Open it from your dashboard to download or print it.', link: `/prescriptions/${p._id}`, email: true });
   res.status(201).json({ prescription: view(await populateAll(Prescription.findById(p._id))) });
 });
 

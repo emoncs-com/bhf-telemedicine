@@ -1,6 +1,8 @@
 const config = require('../config');
 const Payment = require('../models/Payment');
 const Hospital = require('../models/Hospital');
+const sslcz = require('./sslcommerz');
+const { randomCode } = require('../utils/security');
 
 // Money moves only through these functions. Each one changes status with a conditional update,
 // so two requests arriving at once cannot both release or refund the same payment.
@@ -29,12 +31,36 @@ async function releaseForAppointment(appointment) {
 }
 
 async function refundForAppointment(appointment) {
-  // In production this is where the gateway's refund API is called before marking it refunded.
-  return Payment.findOneAndUpdate(
+  // Claim the payment first, so two refund requests can never both reach the gateway.
+  const claimed = await Payment.findOneAndUpdate(
     { appointment: appointment._id, status: 'held' },
-    { $set: { status: 'refunded', refundedAt: new Date() } },
+    { $set: { status: 'refund_pending' } },
     { new: true }
   );
+  if (!claimed) return null;
+  if (claimed.gateway !== 'test' && claimed.bankTxnId && sslcz.isConfigured()) {
+    try {
+      const r = await sslcz.refund({ bankTxnId: claimed.bankTxnId, amountBdt: claimed.amountBdt, refundTxnId: `RF${randomCode(14)}`, remarks: 'Appointment cancelled' });
+      if (r.status === 'success' || r.status === 'processing') {
+        claimed.refundRefId = r.refund_ref_id;
+        if (r.status === 'success') {
+          claimed.status = 'refunded';
+          claimed.refundedAt = new Date();
+        }
+        await claimed.save();
+      } else {
+        console.error('refund rejected by gateway', claimed._id.toString(), r.errorReason);
+      }
+    } catch (err) {
+      // Stays refund_pending: an admin sees it in the payments list and retries.
+      console.error('refund call failed', claimed._id.toString(), err.message);
+    }
+    return claimed;
+  }
+  claimed.status = 'refunded';
+  claimed.refundedAt = new Date();
+  await claimed.save();
+  return claimed;
 }
 
 module.exports = { releaseForAppointment, refundForAppointment };

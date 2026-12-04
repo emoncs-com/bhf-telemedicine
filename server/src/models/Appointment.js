@@ -16,6 +16,13 @@ const appointmentSchema = new mongoose.Schema(
     feeBdt: { type: Number, required: true },
     holdExpiresAt: { type: Date },
     reason: { type: String, maxlength: 500 },
+    // Who the consultation is for when a patient books for a family member (a snapshot, not a live link).
+    forMember: {
+      memberId: String,
+      name: String,
+      relation: String,
+    },
+    reminderSentAt: Date,
     // Unguessable video room id, only revealed to the two participants near the start time.
     roomId: { type: String, required: true, select: false },
     cancelledBy: { type: String, enum: ['patient', 'doctor', 'admin', 'system'] },

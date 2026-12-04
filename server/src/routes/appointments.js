@@ -12,6 +12,8 @@ const { badRequest, forbidden, notFound, conflict } = require('../utils/errors')
 const { isOfferedSlot } = require('../utils/slots');
 const { audit } = require('../utils/audit');
 const { releaseForAppointment, refundForAppointment } = require('../services/payments');
+const { notify, doctorUserId } = require('../services/notify');
+const { fmtWhen } = require('../utils/text');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -55,6 +57,7 @@ function view(a) {
     feeBdt: a.feeBdt,
     holdExpiresAt: a.status === 'pending_payment' ? a.holdExpiresAt : undefined,
     reason: a.reason,
+    forMember: a.forMember?.name ? { name: a.forMember.name, relation: a.forMember.relation } : null,
   };
 }
 
@@ -63,11 +66,20 @@ const bookSchema = z
     doctorId: z.string().regex(/^[a-f0-9]{24}$/),
     startAt: z.iso.datetime(),
     reason: z.string().trim().max(500).optional(),
+    forMemberId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
   })
   .strict();
 
 router.post('/', requireRole('patient'), validate(bookSchema), async (req, res) => {
-  const { doctorId, reason } = req.valid.body;
+  const { doctorId, reason, forMemberId } = req.valid.body;
+  // A verified email means we can reach the patient about their booking and refunds.
+  if (!req.user.doc.emailVerifiedAt) throw badRequest('Please verify your email before booking', 'email_unverified');
+  let forMember;
+  if (forMemberId) {
+    const m = req.user.doc.family.id(forMemberId);
+    if (!m) throw notFound('Family member not found');
+    forMember = { memberId: m._id.toString(), name: m.name, relation: m.relation };
+  }
   const startAt = new Date(req.valid.body.startAt);
   const profile = await DoctorProfile.findOne({ _id: doctorId, 'verification.status': 'approved' }).populate('user', 'status');
   if (!profile || profile.user?.status !== 'active') throw notFound('Doctor not found');
@@ -98,6 +110,7 @@ router.post('/', requireRole('patient'), validate(bookSchema), async (req, res) 
       feeBdt: profile.feeBdt, // the price always comes from the database
       holdExpiresAt: new Date(Date.now() + config.slotHoldMinutes * 60000),
       reason,
+      forMember,
       roomId: `bhf-${crypto.randomUUID()}`,
     });
     await audit(req, 'appointment.book', 'Appointment', appt._id);
@@ -155,6 +168,13 @@ router.post('/:id/cancel', async (req, res) => {
   if (!updated) throw conflict('The appointment changed, please refresh');
   const refund = await refundForAppointment(updated);
   await audit(req, 'appointment.cancel', 'Appointment', appt._id, { refunded: Boolean(refund) });
+  const when = fmtWhen(updated.startAt);
+  if (!isPatient) {
+    await notify(updated.patient, { type: 'cancelled', title: 'Appointment cancelled', body: `Your consultation on ${when} was cancelled${refund ? ' and your payment will be refunded in full' : ''}.`, link: '/dashboard', email: true });
+  }
+  if (!isDoctor && updated.status === 'cancelled' && appt.status === 'confirmed') {
+    await notify(await doctorUserId(updated.doctor), { type: 'cancelled', title: 'Appointment cancelled', body: `The consultation on ${when} was cancelled by the ${isPatient ? 'patient' : 'admin'}.`, link: '/dashboard' });
+  }
   res.json({ appointment: view(updated), refunded: Boolean(refund) });
 });
 
@@ -171,6 +191,7 @@ router.post('/:id/complete', requireRole('doctor'), async (req, res) => {
   if (!updated) throw conflict('The appointment changed, please refresh');
   const payment = await releaseForAppointment(updated);
   await audit(req, 'appointment.complete', 'Appointment', appt._id, { payoutBdt: payment?.payoutBdt });
+  await notify(updated.patient, { type: 'completed', title: 'Consultation completed', body: 'How was your consultation? You can now rate your doctor.', link: '/dashboard' });
   res.json({ appointment: view(updated) });
 });
 

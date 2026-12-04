@@ -12,6 +12,20 @@ const sessionSchema = new mongoose.Schema(
   { _id: true }
 );
 
+// Family members a patient can book for (parents, children, spouse).
+const familySchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    relation: { type: String, enum: ['parent', 'child', 'spouse', 'sibling', 'other'], required: true },
+    birthYear: { type: Number, min: 1900, max: 2100 },
+    gender: { type: String, enum: ['female', 'male', 'other'] },
+  },
+  { _id: true }
+);
+
+// Single-use token for email links; only a hash is stored, so a database leak does not expose live links.
+const tokenSchema = new mongoose.Schema({ tokenHash: String, expiresAt: Date }, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
@@ -25,6 +39,10 @@ const userSchema = new mongoose.Schema(
     lockedUntil: { type: Date, select: false },
     sessions: { type: [sessionSchema], select: false, default: [] },
     consentAt: { type: Date },
+    emailVerifiedAt: { type: Date },
+    emailVerify: { type: tokenSchema, select: false },
+    passwordReset: { type: tokenSchema, select: false },
+    family: { type: [familySchema], default: [] },
   },
   { timestamps: true }
 );
@@ -38,6 +56,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     role: this.role,
     status: this.status,
     hospital: this.hospital ? this.hospital.toString() : null,
+    emailVerified: Boolean(this.emailVerifiedAt),
   };
 };
 

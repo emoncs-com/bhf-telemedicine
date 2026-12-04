@@ -2,89 +2,16 @@
  * End-to-end API tests (node:test + supertest) against a real MongoDB (MONGO_URI). In CI a MongoDB 7 service container is used.
  * Each test file gets its own database, which is dropped at the end.
  */
-process.env.NODE_ENV = 'test';
-const { describe, test, before: beforeAll, after: afterAll } = require('node:test');
+const { describe, test } = require('node:test');
 const { expect } = require('expect');
-const mongoose = require('mongoose');
-const request = require('supertest');
-const bcrypt = require('bcryptjs');
-const { createApp } = require('../src/app');
+// helpers must load first: it sets NODE_ENV=test before the config is read
+const { api, state, futureSlot, registerPatient, approvedDoctor, bookAndPay, setupDatabase } = require('./helpers');
 const config = require('../src/config');
 const User = require('../src/models/User');
 const Payment = require('../src/models/Payment');
 const { hmacSign } = require('../src/utils/security');
 
-const app = createApp();
-const api = () => request(app);
-const DB = `bhf_test_${Date.now()}`;
-
-const allWeek = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '00:00', end: '23:45' }));
-
-// A slot 2 days from now at 10:00 Dhaka time (04:00 UTC).
-function futureSlot(hoursOffset = 0) {
-  const d = new Date(Date.now() + 2 * 24 * 3600 * 1000);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 4 + hoursOffset, 0)).toISOString();
-}
-
-let n = 0;
-async function registerPatient() {
-  n += 1;
-  const res = await api()
-    .post('/api/auth/register')
-    .send({ name: `Patient ${n}`, email: `p${n}@test.bd`, password: 'secret123', role: 'patient', consent: true });
-  expect(res.status).toBe(201);
-  return { token: res.body.accessToken, id: res.body.user.id };
-}
-
-let adminToken;
-async function makeAdmin() {
-  await User.create({ name: 'Admin', email: 'admin@test.bd', passwordHash: await bcrypt.hash('adminpass123', 12), role: 'admin' });
-  const res = await api().post('/api/auth/login').send({ email: 'admin@test.bd', password: 'adminpass123' });
-  return res.body.accessToken;
-}
-
-async function approvedDoctor() {
-  n += 1;
-  const reg = await api()
-    .post('/api/auth/register')
-    .send({
-      name: `Dr. Test ${n}`,
-      email: `d${n}@test.bd`,
-      password: 'secret123',
-      role: 'doctor',
-      consent: true,
-      doctor: { bmdcNumber: `A-${10000 + n}`, specialty: 'Medicine', feeBdt: 500 },
-    });
-  expect(reg.status).toBe(201);
-  const token = reg.body.accessToken;
-  const me = await api().patch('/api/doctors/me/profile').set('Authorization', `Bearer ${token}`).send({ availability: allWeek, slotMinutes: 15 });
-  expect(me.status).toBe(200);
-  const profileId = me.body.profile.id;
-  const review = await api().post(`/api/admin/doctors/${profileId}/review`).set('Authorization', `Bearer ${adminToken}`).send({ decision: 'approve' });
-  expect(review.status).toBe(200);
-  return { token, profileId };
-}
-
-async function bookAndPay(patient, doctor, startAt) {
-  const book = await api().post('/api/appointments').set('Authorization', `Bearer ${patient.token}`).send({ doctorId: doctor.profileId, startAt });
-  expect(book.status).toBe(201);
-  const init = await api().post('/api/payments/initiate').set('Authorization', `Bearer ${patient.token}`).send({ appointmentId: book.body.appointment.id, gateway: 'test' });
-  expect(init.status).toBe(200);
-  const pay = await api().post('/api/payments/test-gateway/pay').set('Authorization', `Bearer ${patient.token}`).send({ merchantTxnId: init.body.merchantTxnId });
-  expect(pay.body.status).toBe('held');
-  return { appointmentId: book.body.appointment.id, merchantTxnId: init.body.merchantTxnId };
-}
-
-beforeAll(async () => {
-  await mongoose.connect(config.mongoUri, { dbName: DB, serverSelectionTimeoutMS: 20000 });
-  await mongoose.syncIndexes();
-  adminToken = await makeAdmin();
-}, { timeout: 60000 });
-
-afterAll(async () => {
-  if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-});
+setupDatabase('core');
 
 describe('authentication', () => {
   test('passwords are stored hashed, never in plain text', async () => {
@@ -110,8 +37,7 @@ describe('authentication', () => {
   });
 
   test('account locks after 5 wrong passwords', async () => {
-    await registerPatient();
-    const email = `p${n}@test.bd`;
+    const { email } = await registerPatient();
     for (let i = 0; i < 5; i += 1) {
       await api().post('/api/auth/login').send({ email, password: 'wrong-pass1' });
     }
@@ -135,7 +61,7 @@ describe('authentication', () => {
 
   test('a suspended user loses access straight away', async () => {
     const p = await registerPatient();
-    await api().post(`/api/admin/users/${p.id}/status`).set('Authorization', `Bearer ${adminToken}`).send({ status: 'suspended' });
+    await api().post(`/api/admin/users/${p.id}/status`).set('Authorization', `Bearer ${state.adminToken}`).send({ status: 'suspended' });
     const res = await api().get('/api/auth/me').set('Authorization', `Bearer ${p.token}`);
     expect(res.status).toBe(401);
   });
