@@ -1,8 +1,10 @@
 /**
- * End-to-end API tests against a real MongoDB (MONGO_URI). In CI a MongoDB 7 service container is used.
+ * End-to-end API tests (node:test + supertest) against a real MongoDB (MONGO_URI). In CI a MongoDB 7 service container is used.
  * Each test file gets its own database, which is dropped at the end.
  */
 process.env.NODE_ENV = 'test';
+const { describe, test, before: beforeAll, after: afterAll } = require('node:test');
+const { expect } = require('expect');
 const mongoose = require('mongoose');
 const request = require('supertest');
 const bcrypt = require('bcryptjs');
@@ -77,7 +79,7 @@ beforeAll(async () => {
   await mongoose.connect(config.mongoUri, { dbName: DB, serverSelectionTimeoutMS: 20000 });
   await mongoose.syncIndexes();
   adminToken = await makeAdmin();
-}, 60000);
+}, { timeout: 60000 });
 
 afterAll(async () => {
   if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
