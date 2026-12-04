@@ -119,7 +119,7 @@ describe('booking and payments', () => {
     const doc = await approvedDoctor();
     const p = await registerPatient();
     const book = await api().post('/api/appointments').set('Authorization', `Bearer ${p.token}`).send({ doctorId: doc.profileId, startAt: futureSlot(2) });
-    const init = await api().post('/api/payments/initiate').set('Authorization', `Bearer ${p.token}`).send({ appointmentId: book.body.appointment.id, gateway: 'bkash' });
+    const init = await api().post('/api/payments/initiate').set('Authorization', `Bearer ${p.token}`).send({ appointmentId: book.body.appointment.id, gateway: 'test' });
     const body = JSON.stringify({ merchantTxnId: init.body.merchantTxnId, gatewayTxnId: 'X1', amountBdt: 500, currency: 'BDT', status: 'success' });
     const res = await api().post('/api/payments/webhook').set('Content-Type', 'application/json').set('X-Signature', hmacSign(body, 'wrong-secret')).send(body);
     expect(res.status).toBe(401);
@@ -131,7 +131,7 @@ describe('booking and payments', () => {
     const doc = await approvedDoctor();
     const p = await registerPatient();
     const book = await api().post('/api/appointments').set('Authorization', `Bearer ${p.token}`).send({ doctorId: doc.profileId, startAt: futureSlot(3) });
-    const init = await api().post('/api/payments/initiate').set('Authorization', `Bearer ${p.token}`).send({ appointmentId: book.body.appointment.id, gateway: 'bkash' });
+    const init = await api().post('/api/payments/initiate').set('Authorization', `Bearer ${p.token}`).send({ appointmentId: book.body.appointment.id, gateway: 'test' });
     const body = JSON.stringify({ merchantTxnId: init.body.merchantTxnId, gatewayTxnId: 'X2', amountBdt: 5, currency: 'BDT', status: 'success' });
     const res = await api().post('/api/payments/webhook').set('Content-Type', 'application/json').set('X-Signature', hmacSign(body, config.paymentWebhookSecret)).send(body);
     expect(res.status).toBe(400);

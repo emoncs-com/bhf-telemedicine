@@ -67,14 +67,14 @@ async function confirmPayment(payment, { gatewayTxnId, bankTxnId, amountBdt }, r
   const held = await Payment.findOneAndUpdate(
     { _id: payment._id, status: 'initiated' },
     { $set: { status: 'held', gatewayTxnId, bankTxnId, paidAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!held) return { payment, duplicate: true };
 
   const appt = await Appointment.findOneAndUpdate(
     { _id: payment.appointment, status: 'pending_payment', holdExpiresAt: { $gt: new Date() } },
     { $set: { status: 'confirmed' }, $unset: { holdExpiresAt: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!appt) {
     // Paid after the hold ran out: the slot may belong to someone else now, so return the money.

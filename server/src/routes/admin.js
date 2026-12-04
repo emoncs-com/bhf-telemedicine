@@ -83,7 +83,7 @@ router.get('/users', validate(z.object({ role: z.enum(['patient', 'doctor', 'hos
 router.post('/users/:id/status', validate(z.object({ status: z.enum(['active', 'suspended']) }).strict()), async (req, res) => {
   const id = idParam(req.params.id);
   if (id === req.user.id) throw badRequest('You cannot change your own status');
-  const u = await User.findByIdAndUpdate(id, { $set: { status: req.valid.body.status, sessions: [] } }, { new: true });
+  const u = await User.findByIdAndUpdate(id, { $set: { status: req.valid.body.status, sessions: [] } }, { returnDocument: 'after' });
   if (!u) throw notFound('User not found');
   await audit(req, `user.${req.valid.body.status}`, 'User', u._id);
   res.json({ user: u.toSafeJSON() });
@@ -158,7 +158,7 @@ router.get('/hospitals', async (_req, res) => {
 router.post('/hospitals/:id/doctors', validate(z.object({ doctorId: z.string().regex(/^[a-f0-9]{24}$/) }).strict()), async (req, res) => {
   const hospital = await Hospital.findById(idParam(req.params.id));
   if (!hospital) throw notFound('Hospital not found');
-  const p = await DoctorProfile.findByIdAndUpdate(req.valid.body.doctorId, { $set: { hospital: hospital._id } }, { new: true });
+  const p = await DoctorProfile.findByIdAndUpdate(req.valid.body.doctorId, { $set: { hospital: hospital._id } }, { returnDocument: 'after' });
   if (!p) throw notFound('Doctor not found');
   await audit(req, 'hospital.assign_doctor', 'DoctorProfile', p._id, { hospital: hospital._id.toString() });
   res.json({ ok: true });

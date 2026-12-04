@@ -87,7 +87,7 @@ router.get('/me/profile', requireAuth, requireRole('doctor'), async (req, res) =
 
 router.patch('/me/profile', requireAuth, requireRole('doctor'), validate(updateSchema), async (req, res) => {
   // BMDC number and specialty are not editable here: changing them needs a new admin review.
-  const p = await DoctorProfile.findOneAndUpdate({ user: req.user.id }, { $set: req.valid.body }, { new: true, runValidators: true })
+  const p = await DoctorProfile.findOneAndUpdate({ user: req.user.id }, { $set: req.valid.body }, { returnDocument: 'after', runValidators: true })
     .populate('user', 'name')
     .populate('hospital', 'name');
   if (!p) throw notFound('Doctor profile not found');

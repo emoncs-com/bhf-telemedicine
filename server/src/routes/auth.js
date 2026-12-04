@@ -203,7 +203,7 @@ router.post('/verify-email', authLimiter, validate(tokenBody), async (req, res) 
   const user = await User.findOneAndUpdate(
     { 'emailVerify.tokenHash': hash, 'emailVerify.expiresAt': { $gt: new Date() } },
     { $set: { emailVerifiedAt: new Date() }, $unset: { emailVerify: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!user) throw badRequest('This link is invalid or has expired', 'token_invalid');
   res.json({ ok: true, user: user.toSafeJSON() });
@@ -239,7 +239,7 @@ router.post('/reset-password', authLimiter, validate(z.object({ token: z.string(
       $set: { passwordHash: await bcrypt.hash(req.valid.body.password, 12), sessions: [], failedLogins: 0, emailVerifiedAt: new Date() },
       $unset: { passwordReset: 1, lockedUntil: 1 },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!user) throw badRequest('This link is invalid or has expired', 'token_invalid');
   req.user = { id: user._id.toString(), role: user.role };

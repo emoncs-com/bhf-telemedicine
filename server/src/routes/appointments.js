@@ -163,7 +163,7 @@ router.post('/:id/cancel', async (req, res) => {
   const updated = await Appointment.findOneAndUpdate(
     { _id: appt._id, status: appt.status },
     { $set: { status: 'cancelled', cancelledBy: req.user.role === 'admin' ? 'admin' : req.user.role, cancelledAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) throw conflict('The appointment changed, please refresh');
   const refund = await refundForAppointment(updated);
@@ -186,7 +186,7 @@ router.post('/:id/complete', requireRole('doctor'), async (req, res) => {
   const updated = await Appointment.findOneAndUpdate(
     { _id: appt._id, status: 'confirmed' },
     { $set: { status: 'completed' } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) throw conflict('The appointment changed, please refresh');
   const payment = await releaseForAppointment(updated);

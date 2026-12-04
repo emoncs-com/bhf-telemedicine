@@ -26,7 +26,7 @@ async function releaseForAppointment(appointment) {
         releasedAt: new Date(),
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 }
 
@@ -35,7 +35,7 @@ async function refundForAppointment(appointment) {
   const claimed = await Payment.findOneAndUpdate(
     { appointment: appointment._id, status: 'held' },
     { $set: { status: 'refund_pending' } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!claimed) return null;
   if (claimed.gateway !== 'test' && claimed.bankTxnId && sslcz.isConfigured()) {

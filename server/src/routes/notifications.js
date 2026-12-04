@@ -23,7 +23,7 @@ router.post('/read-all', async (req, res) => {
 router.post('/:id/read', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw notFound();
   // Scoped by user: nobody can mark another person's notifications.
-  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user.id }, { $set: { readAt: new Date() } }, { new: true });
+  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user.id }, { $set: { readAt: new Date() } }, { returnDocument: 'after' });
   if (!n) throw notFound();
   res.json({ notification: view(n) });
 });
