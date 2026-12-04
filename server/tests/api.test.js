@@ -74,14 +74,13 @@ async function bookAndPay(patient, doctor, startAt) {
 }
 
 beforeAll(async () => {
-  const base = config.mongoUri.replace(/\/[^/?]*(\?|$)/, `/${DB}$1`);
-  await mongoose.connect(base);
+  await mongoose.connect(config.mongoUri, { dbName: DB, serverSelectionTimeoutMS: 20000 });
   await mongoose.syncIndexes();
   adminToken = await makeAdmin();
-});
+}, 60000);
 
 afterAll(async () => {
-  await mongoose.connection.dropDatabase();
+  if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
 });
 
